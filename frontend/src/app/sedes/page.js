@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { api } from '@/lib/api';
+import { useAuth } from '@/context/AuthContext';
 import PageHeader from '@/components/ui/PageHeader';
 import Alert from '@/components/ui/Alert';
 import Spinner from '@/components/ui/Spinner';
@@ -23,6 +24,9 @@ const columnas = [
 ];
 
 export default function SedesPage() {
+  const { usuario } = useAuth();
+  const esAdmin = usuario?.rol === 'admin';
+
   const [sedes, setSedes] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState('');
@@ -62,14 +66,23 @@ export default function SedesPage() {
 
   return (
     <div className="mx-auto max-w-5xl p-6">
-      <PageHeader titulo="Sedes" />
+      <PageHeader
+        titulo="Sedes"
+        descripcion={
+          esAdmin
+            ? 'Funcionalidad exclusiva del Administrador: crea, edita y elimina sedes y escenarios.'
+            : 'Modo de solo consulta: solo el rol Administrador puede crear, editar o eliminar sedes.'
+        }
+      />
 
-      <Link
-        href="/sedes/nuevo"
-        className="mb-4 inline-block rounded-[10px] bg-[#7138e8] px-4 py-2 text-sm font-medium text-white"
-      >
-        + Nueva sede
-      </Link>
+      {esAdmin && (
+        <Link
+          href="/sedes/nuevo"
+          className="mb-4 inline-block rounded-[10px] bg-[#7138e8] px-4 py-2 text-sm font-medium text-white"
+        >
+          + Nueva sede
+        </Link>
+      )}
 
       {error && <Alert tipo="error">{error}</Alert>}
       {exito && <Alert tipo="exito">{exito}</Alert>}
@@ -84,6 +97,8 @@ export default function SedesPage() {
           filas={sedes}
           basePath="/sedes"
           onEliminar={setAEliminar}
+          puedeEditar={esAdmin}
+          puedeEliminar={esAdmin}
         />
       )}
 

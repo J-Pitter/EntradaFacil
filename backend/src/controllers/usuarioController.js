@@ -1,5 +1,8 @@
-// Importamos el modelo de usuarios
+// Controlador de Gestión de Usuarios (Exclusivo para el rol 'admin', usa bcrypt y nunca expone password_hash)
+const bcrypt = require('bcrypt');
 const usuarioModel = require('../models/usuarioModel');
+
+const ROLES_VALIDOS = ['admin', 'organizador', 'taquilla'];
 
 // 1. Obtener todos los usuarios (GET /api/usuarios)
 const obtenerUsuarios = async (req, res) => {
@@ -55,22 +58,34 @@ const obtenerUsuarioPorId = async (req, res) => {
   }
 };
 
-// 3. Crear un nuevo usuario (POST /api/usuarios)
+// 3. Crear un nuevo usuario (POST /api/usuarios) - Cifra contraseña con bcrypt y asigna rol
 const crearUsuario = async (req, res) => {
   try {
-    // Extraemos los campos según la tabla usuarios.
-    // Recuerda: como en esta entrega no hay encriptación, password_hash se recibe como texto normal.
-    const { nombre, email, password_hash, telefono, estado } = req.body;
+    const { nombre, email, password, contrasena, password_hash, telefono, rol, estado } = req.body;
+    const clavePlana = password || contrasena || password_hash;
 
-    // Validamos los campos que son NOT NULL en la base de datos
-    if (!nombre || !email || !password_hash) {
+    if (!nombre || !email || !clavePlana) {
       return res.status(400).json({
         ok: false,
-        message: 'Los campos nombre, email y password_hash son obligatorios',
+        message: 'Los campos nombre, email y contraseña son obligatorios',
       });
     }
 
-    // Validamos el CHECK (estado IN ('activo', 'inactivo')) de nuestra tabla SQL
+    if (String(clavePlana).length < 6) {
+      return res.status(400).json({
+        ok: false,
+        message: 'La contraseña debe tener al menos 6 caracteres',
+      });
+    }
+
+    const rolElegido = rol || 'organizador';
+    if (!ROLES_VALIDOS.includes(rolElegido)) {
+      return res.status(400).json({
+        ok: false,
+        message: "El rol debe ser 'admin', 'organizador' o 'taquilla'",
+      });
+    }
+
     if (estado && estado !== 'activo' && estado !== 'inactivo') {
       return res.status(400).json({
         ok: false,
@@ -78,13 +93,25 @@ const crearUsuario = async (req, res) => {
       });
     }
 
+    // Ciframos la contraseña con bcrypt (10 rondas de sal)
+    const hashBcrypt = await bcrypt.hash(String(clavePlana), 10);
+
     const nuevoUsuario = await usuarioModel.crear({
       nombre: nombre.trim(),
-      email: email.trim(),
-      password_hash,
+      email: email.trim().toLowerCase(),
+      password_hash: hashBcrypt,
       telefono: telefono ? telefono.trim() : null,
+      rol: rolElegido,
       estado: estado || 'activo',
     });
+
+    // Si el usuario creado tiene rol 'organizador', le aseguramos su perfil en la tabla organizadores
+    if (rolElegido === 'organizador') {
+      await usuarioModel.asegurarPerfilOrganizador(
+        nuevoUsuario.id,
+        `Producciones ${nuevoUsuario.nombre}`
+      );
+    }
 
     return res.status(201).json({
       ok: true,
@@ -94,7 +121,6 @@ const crearUsuario = async (req, res) => {
   } catch (error) {
     console.error('Error al crear usuario:', error);
 
-    // Código '23505' significa que el email ya está registrado (porque email es UNIQUE)
     if (error.code === '23505') {
       return res.status(400).json({
         ok: false,
@@ -109,11 +135,12 @@ const crearUsuario = async (req, res) => {
   }
 };
 
-// 4. Actualizar un usuario por su ID (PUT /api/usuarios/:id)
+// 4. Actualizar datos o cambiar/promover rol de un usuario (PUT /api/usuarios/:id)
 const actualizarUsuario = async (req, res) => {
   try {
     const { id } = req.params;
-    const { nombre, email, password_hash, telefono, estado } = req.body;
+    const { nombre, email, password, contrasena, password_hash, telefono, rol, estado } = req.body;
+    const clavePlana = password || contrasena || password_hash;
 
     if (isNaN(id)) {
       return res.status(400).json({
@@ -122,10 +149,18 @@ const actualizarUsuario = async (req, res) => {
       });
     }
 
-    if (!nombre || !email || !password_hash) {
+    if (!nombre || !email) {
       return res.status(400).json({
         ok: false,
-        message: 'Los campos nombre, email y password_hash son obligatorios',
+        message: 'Los campos nombre y email son obligatorios',
+      });
+    }
+
+    const rolElegido = rol || 'organizador';
+    if (!ROLES_VALIDOS.includes(rolElegido)) {
+      return res.status(400).json({
+        ok: false,
+        message: "El rol debe ser 'admin', 'organizador' o 'taquilla'",
       });
     }
 
@@ -136,11 +171,24 @@ const actualizarUsuario = async (req, res) => {
       });
     }
 
+    // Si el administrador envió una nueva contraseña, la ciframos con bcrypt; si la dejó vacía, conservamos la actual
+    let nuevoHash = null;
+    if (clavePlana && String(clavePlana).trim() !== '') {
+      if (String(clavePlana).length < 6) {
+        return res.status(400).json({
+          ok: false,
+          message: 'La nueva contraseña debe tener al menos 6 caracteres',
+        });
+      }
+      nuevoHash = await bcrypt.hash(String(clavePlana), 10);
+    }
+
     const usuarioActualizado = await usuarioModel.actualizar(id, {
       nombre: nombre.trim(),
-      email: email.trim(),
-      password_hash,
+      email: email.trim().toLowerCase(),
+      password_hash: nuevoHash,
       telefono: telefono ? telefono.trim() : null,
+      rol: rolElegido,
       estado: estado || 'activo',
     });
 
@@ -149,6 +197,14 @@ const actualizarUsuario = async (req, res) => {
         ok: false,
         message: 'No se encontró el usuario que intentas actualizar',
       });
+    }
+
+    // Si fue promovido/cambiado a 'organizador', aseguramos su registro en la tabla organizadores
+    if (rolElegido === 'organizador') {
+      await usuarioModel.asegurarPerfilOrganizador(
+        usuarioActualizado.id,
+        `Producciones ${usuarioActualizado.nombre}`
+      );
     }
 
     return res.status(200).json({
@@ -185,6 +241,14 @@ const eliminarUsuario = async (req, res) => {
       });
     }
 
+    // Evitamos que el administrador autenticado elimine su propia cuenta accidentalmente
+    if (req.usuario && Number(id) === Number(req.usuario.id)) {
+      return res.status(400).json({
+        ok: false,
+        message: 'No puedes eliminar tu propia cuenta de administrador mientras estás en sesión',
+      });
+    }
+
     const usuarioEliminado = await usuarioModel.eliminar(id);
 
     if (!usuarioEliminado) {
@@ -205,7 +269,7 @@ const eliminarUsuario = async (req, res) => {
     if (error.code === '23503') {
       return res.status(400).json({
         ok: false,
-        message: 'No se puede eliminar el usuario porque tiene registros asociados',
+        message: 'No se puede eliminar el usuario porque tiene eventos o registros asociados',
       });
     }
 
@@ -223,4 +287,3 @@ module.exports = {
   actualizarUsuario,
   eliminarUsuario,
 };
-

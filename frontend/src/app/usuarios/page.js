@@ -9,6 +9,7 @@ import Spinner from '@/components/ui/Spinner';
 import EmptyState from '@/components/ui/EmptyState';
 import DataTable from '@/components/ui/DataTable';
 import ConfirmModal from '@/components/ui/ConfirmModal';
+import Badge from '@/components/ui/Badge';
 
 const columnas = [
   { clave: 'id', titulo: 'ID' },
@@ -16,11 +17,20 @@ const columnas = [
   { clave: 'email', titulo: 'Correo' },
   { clave: 'telefono', titulo: 'Teléfono' },
   {
+    clave: 'rol',
+    titulo: 'Rol',
+    render: (f) => <Badge tipo="morado">{f.rol}</Badge>,
+  },
+  {
     clave: 'fecha_registro',
     titulo: 'Registro',
     render: (f) => new Date(f.fecha_registro).toLocaleDateString('es-CO'),
   },
-  { clave: 'estado', titulo: 'Estado' },
+  {
+    clave: 'estado',
+    titulo: 'Estado',
+    render: (f) => <Badge tipo={f.estado === 'activo' ? 'activo' : 'inactivo'}>{f.estado}</Badge>,
+  },
 ];
 
 export default function UsuariosPage() {
@@ -63,7 +73,10 @@ export default function UsuariosPage() {
 
   return (
     <div className="mx-auto max-w-5xl p-6">
-      <PageHeader titulo="Usuarios" />
+      <PageHeader
+        titulo="Gestión de Usuarios"
+        descripcion="Módulo exclusivo del Administrador: crea usuarios, asigna o promueve roles y administra el acceso al sistema."
+      />
 
       <Link
         href="/usuarios/nuevo"

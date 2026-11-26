@@ -1,24 +1,18 @@
-// Traemos el Router de Express
+// Rutas de Tipos de Entrada (/api/tipos-entrada)
+// Funcionalidad exclusiva de negocio del rol 'taquilla' (Crear, editar, eliminar).
+// Los demás roles autenticados pueden consultarlos (GET).
 const express = require('express');
 const router = express.Router();
-
-// Importamos el controlador de tipos de entrada
 const tipoEntradaController = require('../controllers/tipoEntradaController');
+const { verificarAutenticacion, autorizarRoles } = require('../middlewares/authMiddleware');
 
-// GET /api/tipos-entrada -> Listar todos los tipos de entrada
-router.get('/', tipoEntradaController.obtenerTiposEntrada);
+// Consulta permitida para cualquier usuario autenticado
+router.get('/', verificarAutenticacion, tipoEntradaController.obtenerTiposEntrada);
+router.get('/:id', verificarAutenticacion, tipoEntradaController.obtenerTipoEntradaPorId);
 
-// GET /api/tipos-entrada/:id -> Obtener un tipo de entrada por ID
-router.get('/:id', tipoEntradaController.obtenerTipoEntradaPorId);
-
-// POST /api/tipos-entrada -> Crear un nuevo tipo de entrada
-router.post('/', tipoEntradaController.crearTipoEntrada);
-
-// PUT /api/tipos-entrada/:id -> Actualizar un tipo de entrada por ID
-router.put('/:id', tipoEntradaController.actualizarTipoEntrada);
-
-// DELETE /api/tipos-entrada/:id -> Eliminar un tipo de entrada por ID
-router.delete('/:id', tipoEntradaController.eliminarTipoEntrada);
+// Creación, actualización y eliminación exclusivas del rol 'taquilla' (403 para otros roles)
+router.post('/', verificarAutenticacion, autorizarRoles('taquilla'), tipoEntradaController.crearTipoEntrada);
+router.put('/:id', verificarAutenticacion, autorizarRoles('taquilla'), tipoEntradaController.actualizarTipoEntrada);
+router.delete('/:id', verificarAutenticacion, autorizarRoles('taquilla'), tipoEntradaController.eliminarTipoEntrada);
 
 module.exports = router;
-

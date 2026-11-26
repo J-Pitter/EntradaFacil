@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
+import { useAuth } from '@/context/AuthContext';
 import PageHeader from '@/components/ui/PageHeader';
 import Alert from '@/components/ui/Alert';
 import Spinner from '@/components/ui/Spinner';
@@ -15,6 +16,9 @@ const columnas = [
 ];
 
 export default function CategoriasPage() {
+  const { usuario } = useAuth();
+  const esAdmin = usuario?.rol === 'admin';
+
   const [categorias, setCategorias] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState('');
@@ -54,11 +58,21 @@ export default function CategoriasPage() {
 
   return (
     <div className="mx-auto max-w-5xl p-6">
-      <PageHeader titulo="Categorías"
-      accion={{
-        href: "/categorias/nuevo",
-        texto: "Nueva categoría"
-      }} 
+      <PageHeader
+        titulo="Categorías"
+        descripcion={
+          esAdmin
+            ? 'Funcionalidad exclusiva del Administrador: crea, edita y elimina categorías de eventos.'
+            : 'Modo de solo consulta: solo el rol Administrador puede crear, editar o eliminar categorías.'
+        }
+        accion={
+          esAdmin
+            ? {
+                href: '/categorias/nuevo',
+                texto: 'Nueva categoría',
+              }
+            : undefined
+        }
       />
 
       {error && <Alert tipo="error">{error}</Alert>}
@@ -74,6 +88,8 @@ export default function CategoriasPage() {
           filas={categorias}
           basePath="/categorias"
           onEliminar={setAEliminar}
+          puedeEditar={esAdmin}
+          puedeEliminar={esAdmin}
         />
       )}
 

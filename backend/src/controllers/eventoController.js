@@ -1,10 +1,10 @@
-// Importamos el modelo de eventos
+// Controlador de Eventos (Funcionalidad exclusiva del rol 'organizador' con validación de propiedad del recurso)
 const eventoModel = require('../models/eventoModel');
+const usuarioModel = require('../models/usuarioModel');
 
-// Lista de estados permitidos según el CHECK de la tabla eventos en PostgreSQL
 const ESTADOS_VALIDOS = ['borrador', 'publicado', 'finalizado', 'cancelado'];
 
-// 1. Obtener todos los eventos (GET /api/eventos)
+// 1. Obtener todos los eventos (GET /api/eventos) - Accesible para cualquier rol autenticado
 const obtenerEventos = async (req, res) => {
   try {
     const eventos = await eventoModel.obtenerTodos();
@@ -58,7 +58,7 @@ const obtenerEventoPorId = async (req, res) => {
   }
 };
 
-// 3. Crear un nuevo evento (POST /api/eventos)
+// 3. Crear un nuevo evento (POST /api/eventos) - Exclusivo del rol 'organizador'
 const crearEvento = async (req, res) => {
   try {
     const {
@@ -70,24 +70,33 @@ const crearEvento = async (req, res) => {
       fecha_inicio,
       fecha_fin,
       estado,
-    } = req.body;
+    } = req.body || {};
 
-    // Validamos los campos que son NOT NULL en la tabla eventos
+    // Obtenemos o creamos el perfil de organizador perteneciente al usuario autenticado
+    const perfilOrg = await usuarioModel.asegurarPerfilOrganizador(
+      req.usuario.id,
+      `Producciones ${req.usuario.nombre}`
+    );
+
+    // Validación de propiedad del recurso: un organizador NO puede crear eventos a nombre de otro organizador
     if (
-      organizador_id === undefined ||
-      categoria_id === undefined ||
-      sede_id === undefined ||
-      !titulo ||
-      !fecha_inicio
+      organizador_id !== undefined &&
+      organizador_id !== '' &&
+      Number(organizador_id) !== Number(perfilOrg.id)
     ) {
-      return res.status(400).json({
+      return res.status(403).json({
         ok: false,
-        message:
-          'Los campos organizador_id, categoria_id, sede_id, titulo y fecha_inicio son obligatorios',
+        message: 'Acceso denegado (403): solo puedes registrar eventos a nombre de tu propio perfil de organizador',
       });
     }
 
-    // Validamos el estado contra los 4 valores permitidos en el CHECK
+    if (categoria_id === undefined || sede_id === undefined || !titulo || !fecha_inicio) {
+      return res.status(400).json({
+        ok: false,
+        message: 'Los campos categoria_id, sede_id, titulo y fecha_inicio son obligatorios',
+      });
+    }
+
     if (estado && !ESTADOS_VALIDOS.includes(estado)) {
       return res.status(400).json({
         ok: false,
@@ -95,7 +104,6 @@ const crearEvento = async (req, res) => {
       });
     }
 
-    // Validamos CHECK (fecha_fin IS NULL OR fecha_fin >= fecha_inicio)
     if (fecha_fin && new Date(fecha_fin) < new Date(fecha_inicio)) {
       return res.status(400).json({
         ok: false,
@@ -104,7 +112,7 @@ const crearEvento = async (req, res) => {
     }
 
     const nuevoEvento = await eventoModel.crear({
-      organizador_id: Number(organizador_id),
+      organizador_id: perfilOrg.id,
       categoria_id: Number(categoria_id),
       sede_id: Number(sede_id),
       titulo: titulo.trim(),
@@ -122,11 +130,10 @@ const crearEvento = async (req, res) => {
   } catch (error) {
     console.error('Error al crear evento:', error);
 
-    // Código 23503: alguna llave foránea (organizador_id, categoria_id o sede_id) no existe
     if (error.code === '23503') {
       return res.status(400).json({
         ok: false,
-        message: 'El organizador_id, categoria_id o sede_id especificado no existe',
+        message: 'La categoría o la sede especificada no existe',
       });
     }
 
@@ -137,12 +144,11 @@ const crearEvento = async (req, res) => {
   }
 };
 
-// 4. Actualizar un evento existente (PUT /api/eventos/:id)
+// 4. Actualizar un evento existente (PUT /api/eventos/:id) - Valida propiedad del recurso (403 si es de otro organizador)
 const actualizarEvento = async (req, res) => {
   try {
     const { id } = req.params;
     const {
-      organizador_id,
       categoria_id,
       sede_id,
       titulo,
@@ -150,7 +156,7 @@ const actualizarEvento = async (req, res) => {
       fecha_inicio,
       fecha_fin,
       estado,
-    } = req.body;
+    } = req.body || {};
 
     if (isNaN(id)) {
       return res.status(400).json({
@@ -159,17 +165,28 @@ const actualizarEvento = async (req, res) => {
       });
     }
 
-    if (
-      organizador_id === undefined ||
-      categoria_id === undefined ||
-      sede_id === undefined ||
-      !titulo ||
-      !fecha_inicio
-    ) {
+    // Buscamos primero el evento para verificar que exista y quién es su propietario
+    const eventoExistente = await eventoModel.obtenerPorId(id);
+    if (!eventoExistente) {
+      return res.status(404).json({
+        ok: false,
+        message: 'No se encontró el evento que intentas actualizar',
+      });
+    }
+
+    // Validación de propiedad del recurso (Punto 3.1 y 3.3):
+    // El organizador autenticado solo puede editar los eventos donde él sea el propietario
+    if (Number(eventoExistente.organizador_usuario_id) !== Number(req.usuario.id)) {
+      return res.status(403).json({
+        ok: false,
+        message: 'Acceso denegado (403): no puedes editar este evento porque pertenece a otro organizador',
+      });
+    }
+
+    if (categoria_id === undefined || sede_id === undefined || !titulo || !fecha_inicio) {
       return res.status(400).json({
         ok: false,
-        message:
-          'Los campos organizador_id, categoria_id, sede_id, titulo y fecha_inicio son obligatorios',
+        message: 'Los campos categoria_id, sede_id, titulo y fecha_inicio son obligatorios',
       });
     }
 
@@ -188,7 +205,7 @@ const actualizarEvento = async (req, res) => {
     }
 
     const eventoActualizado = await eventoModel.actualizar(id, {
-      organizador_id: Number(organizador_id),
+      organizador_id: eventoExistente.organizador_id,
       categoria_id: Number(categoria_id),
       sede_id: Number(sede_id),
       titulo: titulo.trim(),
@@ -197,13 +214,6 @@ const actualizarEvento = async (req, res) => {
       fecha_fin: fecha_fin || null,
       estado: estado || 'borrador',
     });
-
-    if (!eventoActualizado) {
-      return res.status(404).json({
-        ok: false,
-        message: 'No se encontró el evento que intentas actualizar',
-      });
-    }
 
     return res.status(200).json({
       ok: true,
@@ -216,7 +226,7 @@ const actualizarEvento = async (req, res) => {
     if (error.code === '23503') {
       return res.status(400).json({
         ok: false,
-        message: 'El organizador_id, categoria_id o sede_id especificado no existe',
+        message: 'La categoría o la sede especificada no existe',
       });
     }
 
@@ -227,7 +237,7 @@ const actualizarEvento = async (req, res) => {
   }
 };
 
-// 5. Eliminar un evento por su ID (DELETE /api/eventos/:id)
+// 5. Eliminar un evento por su ID (DELETE /api/eventos/:id) - Valida propiedad del recurso (403 si es de otro organizador)
 const eliminarEvento = async (req, res) => {
   try {
     const { id } = req.params;
@@ -239,14 +249,23 @@ const eliminarEvento = async (req, res) => {
       });
     }
 
-    const eventoEliminado = await eventoModel.eliminar(id);
-
-    if (!eventoEliminado) {
+    const eventoExistente = await eventoModel.obtenerPorId(id);
+    if (!eventoExistente) {
       return res.status(404).json({
         ok: false,
         message: 'No se encontró el evento que intentas eliminar',
       });
     }
+
+    // Validación de propiedad del recurso: no puede eliminar eventos de otros organizadores
+    if (Number(eventoExistente.organizador_usuario_id) !== Number(req.usuario.id)) {
+      return res.status(403).json({
+        ok: false,
+        message: 'Acceso denegado (403): no puedes eliminar este evento porque pertenece a otro organizador',
+      });
+    }
+
+    const eventoEliminado = await eventoModel.eliminar(id);
 
     return res.status(200).json({
       ok: true,
@@ -269,4 +288,3 @@ module.exports = {
   actualizarEvento,
   eliminarEvento,
 };
-

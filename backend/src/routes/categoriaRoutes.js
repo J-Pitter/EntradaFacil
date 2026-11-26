@@ -1,28 +1,18 @@
-// Traemos Express para poder usar su sistema de rutas (Router)
+// Rutas de Categorías de Evento (/api/categorias)
+// Funcionalidad exclusiva de negocio del rol 'admin' (Crear, editar, eliminar).
+// Los demás roles autenticados pueden consultarlas (GET).
 const express = require('express');
 const router = express.Router();
-
-// Importamos las funciones de nuestro controlador de categorías
 const categoriaController = require('../controllers/categoriaController');
+const { verificarAutenticacion, autorizarRoles } = require('../middlewares/authMiddleware');
 
-// Definimos los 5 endpoints del CRUD:
-// Nota: como en app.js se monta en '/api/categorias', aquí solo ponemos '/' o '/:id'
+// Consulta permitida para cualquier usuario autenticado (admin, organizador, taquilla)
+router.get('/', verificarAutenticacion, categoriaController.obtenerCategorias);
+router.get('/:id', verificarAutenticacion, categoriaController.obtenerCategoriaPorId);
 
-// GET /api/categorias -> Trae todas las categorías
-router.get('/', categoriaController.obtenerCategorias);
+// Creación, actualización y eliminación exclusivas del rol 'admin' (403 para otros roles)
+router.post('/', verificarAutenticacion, autorizarRoles('admin'), categoriaController.crearCategoria);
+router.put('/:id', verificarAutenticacion, autorizarRoles('admin'), categoriaController.actualizarCategoria);
+router.delete('/:id', verificarAutenticacion, autorizarRoles('admin'), categoriaController.eliminarCategoria);
 
-// GET /api/categorias/:id -> Trae una sola categoría según su ID
-router.get('/:id', categoriaController.obtenerCategoriaPorId);
-
-// POST /api/categorias -> Crea una categoría nueva
-router.post('/', categoriaController.crearCategoria);
-
-// PUT /api/categorias/:id -> Actualiza una categoría existente por su ID
-router.put('/:id', categoriaController.actualizarCategoria);
-
-// DELETE /api/categorias/:id -> Elimina una categoría por su ID
-router.delete('/:id', categoriaController.eliminarCategoria);
-
-// Exportamos el router para conectarlo en app.js
 module.exports = router;
-

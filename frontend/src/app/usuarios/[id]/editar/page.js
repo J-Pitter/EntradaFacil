@@ -10,8 +10,8 @@ import Spinner from '@/components/ui/Spinner';
 import FormField from '@/components/ui/FormField';
 import Button from '@/components/ui/Button';
 
-const CAMPO_CONTRASENA = 'password_hash';
 const ESTADOS = ['activo', 'inactivo'];
+const ROLES = ['organizador', 'taquilla', 'admin'];
 
 export default function EditarUsuarioPage() {
   const { id } = useParams();
@@ -19,6 +19,7 @@ export default function EditarUsuarioPage() {
   const [nombre, setNombre] = useState('');
   const [email, setEmail] = useState('');
   const [telefono, setTelefono] = useState('');
+  const [rol, setRol] = useState('organizador');
   const [estado, setEstado] = useState('activo');
   const [contrasena, setContrasena] = useState('');
 
@@ -35,7 +36,8 @@ export default function EditarUsuarioPage() {
         const u = respuesta.data;
         setNombre(u.nombre);
         setEmail(u.email);
-        setTelefono(u.telefono);
+        setTelefono(u.telefono || '');
+        setRol(u.rol || 'organizador');
         setEstado(u.estado);
         setCargado(true);
       } catch (e) {
@@ -73,16 +75,17 @@ export default function EditarUsuarioPage() {
       nombre: nombre.trim(),
       email: email.trim().toLowerCase(),
       telefono: telefono.trim(),
+      rol,
       estado,
     };
     if (contrasena !== '') {
-      datos[CAMPO_CONTRASENA] = contrasena;
+      datos.password = contrasena;
     }
 
     setEnviando(true);
     try {
       await api.actualizar('usuarios', id, datos);
-      setExito('Usuario actualizado correctamente');
+      setExito(`Usuario actualizado correctamente (Rol actual: ${rol})`);
       setContrasena('');
     } catch (err) {
       setError(err.message);
@@ -93,7 +96,7 @@ export default function EditarUsuarioPage() {
 
   return (
     <div className="mx-auto max-w-xl p-6">
-      <PageHeader titulo="Editar usuario" />
+      <PageHeader titulo="Editar usuario y rol" />
 
       {error && <Alert tipo="error">{error}</Alert>}
       {exito && <Alert tipo="exito">{exito}</Alert>}
@@ -103,21 +106,44 @@ export default function EditarUsuarioPage() {
         <form onSubmit={manejarEnvio} className="mt-4 space-y-4">
           <FormField
             etiqueta="Nombre completo"
+            valor={nombre}
             value={nombre}
             onChange={(e) => setNombre(e.target.value)}
           />
           <FormField
             etiqueta="Correo electrónico"
+            tipo="email"
             type="email"
+            valor={email}
             value={email}
             onChange={(e) => setEmail(e.target.value)}
           />
           <FormField
             etiqueta="Teléfono (solo números)"
+            tipo="tel"
             type="tel"
+            valor={telefono}
             value={telefono}
             onChange={(e) => setTelefono(e.target.value)}
           />
+
+          <div>
+            <label htmlFor="rol" className="mb-1 block text-sm font-medium text-[#241a36]">
+              Rol del usuario (Cambiar o promover rol)
+            </label>
+            <select
+              id="rol"
+              value={rol}
+              onChange={(e) => setRol(e.target.value)}
+              className="w-full rounded-[10px] border border-[#e9e4f0] bg-white px-3 py-3 text-[#241a36]"
+            >
+              {ROLES.map((op) => (
+                <option key={op} value={op}>
+                  {op}
+                </option>
+              ))}
+            </select>
+          </div>
 
           <div>
             <label htmlFor="estado" className="mb-1 block text-sm font-medium text-[#241a36]">
@@ -139,7 +165,9 @@ export default function EditarUsuarioPage() {
 
           <FormField
             etiqueta="Nueva contraseña (déjala en blanco para conservar la actual)"
+            tipo="password"
             type="password"
+            valor={contrasena}
             value={contrasena}
             onChange={(e) => setContrasena(e.target.value)}
           />

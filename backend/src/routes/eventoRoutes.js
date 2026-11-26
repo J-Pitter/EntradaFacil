@@ -1,24 +1,18 @@
-// Traemos el Router de Express
+// Rutas de Eventos (/api/eventos)
+// Funcionalidad exclusiva del rol 'organizador' (con validación de propiedad del recurso en el controlador).
+// Los demás roles autenticados pueden consultar los eventos (GET).
 const express = require('express');
 const router = express.Router();
-
-// Importamos el controlador de eventos
 const eventoController = require('../controllers/eventoController');
+const { verificarAutenticacion, autorizarRoles } = require('../middlewares/authMiddleware');
 
-// GET /api/eventos -> Listar todos los eventos
-router.get('/', eventoController.obtenerEventos);
+// Consulta permitida para cualquier usuario autenticado
+router.get('/', verificarAutenticacion, eventoController.obtenerEventos);
+router.get('/:id', verificarAutenticacion, eventoController.obtenerEventoPorId);
 
-// GET /api/eventos/:id -> Obtener un evento por su ID
-router.get('/:id', eventoController.obtenerEventoPorId);
-
-// POST /api/eventos -> Crear un nuevo evento
-router.post('/', eventoController.crearEvento);
-
-// PUT /api/eventos/:id -> Actualizar un evento por su ID
-router.put('/:id', eventoController.actualizarEvento);
-
-// DELETE /api/eventos/:id -> Eliminar un evento por su ID
-router.delete('/:id', eventoController.eliminarEvento);
+// Creación, edición y eliminación exclusivas del rol 'organizador' (+ validación de propiedad del recurso)
+router.post('/', verificarAutenticacion, autorizarRoles('organizador'), eventoController.crearEvento);
+router.put('/:id', verificarAutenticacion, autorizarRoles('organizador'), eventoController.actualizarEvento);
+router.delete('/:id', verificarAutenticacion, autorizarRoles('organizador'), eventoController.eliminarEvento);
 
 module.exports = router;
-

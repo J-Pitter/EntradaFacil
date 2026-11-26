@@ -1,18 +1,40 @@
-// Traemos la conexión a la base de datos desde la carpeta config
+// Modelo de Eventos con información del organizador propietario (usuario_id) para validar propiedad del recurso
 const pool = require('../config/db');
 
-// 1. Obtener todos los eventos
+// 1. Obtener todos los eventos incluyendo datos de su organizador, categoría y sede
 const obtenerTodos = async () => {
-  // Consultamos todos los eventos ordenados por su ID
-  const query = 'SELECT * FROM eventos ORDER BY id ASC;';
+  const query = `
+    SELECT
+      e.*,
+      o.nombre_empresa AS organizador_nombre,
+      o.usuario_id AS organizador_usuario_id,
+      c.nombre AS categoria_nombre,
+      s.nombre AS sede_nombre
+    FROM eventos e
+    LEFT JOIN organizadores o ON o.id = e.organizador_id
+    LEFT JOIN categorias_evento c ON c.id = e.categoria_id
+    LEFT JOIN sedes s ON s.id = e.sede_id
+    ORDER BY e.id ASC;
+  `;
   const resultado = await pool.query(query);
   return resultado.rows;
 };
 
-// 2. Obtener un evento por su ID
+// 2. Obtener un evento por su ID incluyendo el usuario_id del organizador propietario
 const obtenerPorId = async (id) => {
-  // Buscamos el evento cuyo ID coincida con $1
-  const query = 'SELECT * FROM eventos WHERE id = $1;';
+  const query = `
+    SELECT
+      e.*,
+      o.nombre_empresa AS organizador_nombre,
+      o.usuario_id AS organizador_usuario_id,
+      c.nombre AS categoria_nombre,
+      s.nombre AS sede_nombre
+    FROM eventos e
+    LEFT JOIN organizadores o ON o.id = e.organizador_id
+    LEFT JOIN categorias_evento c ON c.id = e.categoria_id
+    LEFT JOIN sedes s ON s.id = e.sede_id
+    WHERE e.id = $1;
+  `;
   const resultado = await pool.query(query, [id]);
   return resultado.rows[0];
 };
@@ -28,7 +50,6 @@ const crear = async ({
   fecha_fin,
   estado,
 }) => {
-  // Insertamos todas las columnas de la tabla eventos y devolvemos la fila creada con RETURNING *
   const query = `
     INSERT INTO eventos (
       organizador_id,
@@ -71,7 +92,6 @@ const actualizar = async (
     estado,
   }
 ) => {
-  // Actualizamos los datos del evento buscando por su ID en $9
   const query = `
     UPDATE eventos
     SET organizador_id = $1,
@@ -102,7 +122,6 @@ const actualizar = async (
 
 // 5. Eliminar un evento por su ID
 const eliminar = async (id) => {
-  // Borramos el evento y devolvemos el registro eliminado
   const query = 'DELETE FROM eventos WHERE id = $1 RETURNING *;';
   const resultado = await pool.query(query, [id]);
   return resultado.rows[0];
@@ -115,4 +134,3 @@ module.exports = {
   actualizar,
   eliminar,
 };
-

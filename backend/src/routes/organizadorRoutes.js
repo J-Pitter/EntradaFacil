@@ -1,24 +1,13 @@
-// Traemos el Router de Express
+// Rutas de Organizadores (/api/organizadores)
 const express = require('express');
 const router = express.Router();
-
-// Importamos el controlador de organizadores
 const organizadorController = require('../controllers/organizadorController');
+const { verificarAutenticacion, autorizarRoles } = require('../middlewares/authMiddleware');
 
-// GET /api/organizadores -> Listar todos los organizadores
-router.get('/', organizadorController.obtenerOrganizadores);
-
-// GET /api/organizadores/:id -> Obtener un organizador por su ID
-router.get('/:id', organizadorController.obtenerOrganizadorPorId);
-
-// POST /api/organizadores -> Crear un nuevo organizador
-router.post('/', organizadorController.crearOrganizador);
-
-// PUT /api/organizadores/:id -> Actualizar un organizador por su ID
-router.put('/:id', organizadorController.actualizarOrganizador);
-
-// DELETE /api/organizadores/:id -> Eliminar un organizador por su ID
-router.delete('/:id', organizadorController.eliminarOrganizador);
+router.get('/', verificarAutenticacion, organizadorController.obtenerOrganizadores);
+router.get('/:id', verificarAutenticacion, organizadorController.obtenerOrganizadorPorId);
+router.post('/', verificarAutenticacion, autorizarRoles('admin', 'organizador'), organizadorController.crearOrganizador);
+router.put('/:id', verificarAutenticacion, autorizarRoles('admin', 'organizador'), organizadorController.actualizarOrganizador);
+router.delete('/:id', verificarAutenticacion, autorizarRoles('admin'), organizadorController.eliminarOrganizador);
 
 module.exports = router;
-

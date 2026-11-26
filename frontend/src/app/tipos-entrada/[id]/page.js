@@ -4,12 +4,16 @@ import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { api } from '@/lib/api';
+import { useAuth } from '@/context/AuthContext';
 import PageHeader from '@/components/ui/PageHeader';
 import Alert from '@/components/ui/Alert';
 import Spinner from '@/components/ui/Spinner';
 
 export default function DetalleTipoEntradaPage() {
   const { id } = useParams();
+  const { usuario } = useAuth();
+  const esTaquilla = usuario?.rol === 'taquilla';
+
   const [tipo, setTipo] = useState(null);
   const [evento, setEvento] = useState(null);
   const [cargando, setCargando] = useState(true);
@@ -71,7 +75,7 @@ export default function DetalleTipoEntradaPage() {
       )}
 
       <div className="mt-6 flex gap-3">
-        {tipo && (
+        {tipo && esTaquilla && (
           <Link
             href={`/tipos-entrada/${tipo.id}/editar`}
             className="rounded-[10px] bg-[#7138e8] px-4 py-2 text-sm font-medium text-white"

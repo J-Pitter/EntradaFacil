@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { api } from '@/lib/api';
+import { useAuth } from '@/context/AuthContext';
 import PageHeader from '@/components/ui/PageHeader';
 import Alert from '@/components/ui/Alert';
 import Spinner from '@/components/ui/Spinner';
@@ -11,6 +12,9 @@ import DataTable from '@/components/ui/DataTable';
 import ConfirmModal from '@/components/ui/ConfirmModal';
 
 export default function TiposEntradaPage() {
+  const { usuario } = useAuth();
+  const esTaquilla = usuario?.rol === 'taquilla';
+
   const [tipos, setTipos] = useState([]);
   const [eventos, setEventos] = useState([]);
   const [cargando, setCargando] = useState(true);
@@ -86,15 +90,24 @@ export default function TiposEntradaPage() {
 
   return (
     <div className="mx-auto max-w-5xl p-6">
-      <PageHeader titulo="Tipos de entrada" />
-    
-      <Link
-      href="/tipos-entrada/nuevo"
-      className="mb-4 inline-block rounded-[10px] bg-[#7138e8] px-4 py-2 text-sm font-medium text-white"
-    >
-      + Nuevo tipo de entrada
-    </Link>
-    
+      <PageHeader
+        titulo="Tipos de entrada"
+        descripcion={
+          esTaquilla
+            ? 'Funcionalidad exclusiva del rol Taquilla: crea, edita y elimina tipos de entrada y precios.'
+            : 'Modo de solo consulta: únicamente el rol Taquilla puede crear, editar o eliminar tipos de entrada.'
+        }
+      />
+
+      {esTaquilla && (
+        <Link
+          href="/tipos-entrada/nuevo"
+          className="mb-4 inline-block rounded-[10px] bg-[#7138e8] px-4 py-2 text-sm font-medium text-white"
+        >
+          + Nuevo tipo de entrada
+        </Link>
+      )}
+
       {error && <Alert tipo="error">{error}</Alert>}
       {exito && <Alert tipo="exito">{exito}</Alert>}
 
@@ -108,6 +121,8 @@ export default function TiposEntradaPage() {
           filas={tipos}
           basePath="/tipos-entrada"
           onEliminar={setAEliminar}
+          puedeEditar={esTaquilla}
+          puedeEliminar={esTaquilla}
         />
       )}
 

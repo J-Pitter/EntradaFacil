@@ -1,24 +1,18 @@
-// Traemos el Router de Express
+// Rutas de Sedes (/api/sedes)
+// Funcionalidad exclusiva de negocio del rol 'admin' (Crear, editar, eliminar).
+// Los demás roles autenticados pueden consultarlas (GET).
 const express = require('express');
 const router = express.Router();
-
-// Importamos el controlador de sedes
 const sedeController = require('../controllers/sedeController');
+const { verificarAutenticacion, autorizarRoles } = require('../middlewares/authMiddleware');
 
-// GET /api/sedes -> Listar todas las sedes
-router.get('/', sedeController.obtenerSedes);
+// Consulta permitida para cualquier usuario autenticado
+router.get('/', verificarAutenticacion, sedeController.obtenerSedes);
+router.get('/:id', verificarAutenticacion, sedeController.obtenerSedePorId);
 
-// GET /api/sedes/:id -> Obtener una sede por ID
-router.get('/:id', sedeController.obtenerSedePorId);
-
-// POST /api/sedes -> Crear una nueva sede
-router.post('/', sedeController.crearSede);
-
-// PUT /api/sedes/:id -> Actualizar una sede por ID
-router.put('/:id', sedeController.actualizarSede);
-
-// DELETE /api/sedes/:id -> Eliminar una sede por ID
-router.delete('/:id', sedeController.eliminarSede);
+// Creación, actualización y eliminación exclusivas del rol 'admin' (403 para otros roles)
+router.post('/', verificarAutenticacion, autorizarRoles('admin'), sedeController.crearSede);
+router.put('/:id', verificarAutenticacion, autorizarRoles('admin'), sedeController.actualizarSede);
+router.delete('/:id', verificarAutenticacion, autorizarRoles('admin'), sedeController.eliminarSede);
 
 module.exports = router;
-

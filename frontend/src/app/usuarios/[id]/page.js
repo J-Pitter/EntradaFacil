@@ -34,6 +34,7 @@ export default function DetalleUsuarioPage() {
         { etiqueta: 'Nombre', valor: usuario.nombre },
         { etiqueta: 'Correo', valor: usuario.email },
         { etiqueta: 'Teléfono', valor: usuario.telefono },
+        { etiqueta: 'Rol en el sistema', valor: usuario.rol },
         {
           etiqueta: 'Fecha de registro',
           valor: new Date(usuario.fecha_registro).toLocaleString('es-CO'),
@@ -68,7 +69,7 @@ export default function DetalleUsuarioPage() {
             href={`/usuarios/${usuario.id}/editar`}
             className="rounded-[10px] bg-[#7138e8] px-4 py-2 text-sm font-medium text-white"
           >
-            Editar
+            Editar / Cambiar rol
           </Link>
         )}
         <Link href="/usuarios" className="px-4 py-2 text-sm font-medium text-[#776d86]">

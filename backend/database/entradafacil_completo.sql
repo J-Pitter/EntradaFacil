@@ -1,4 +1,7 @@
--- solamente junte las dos cosas y breve
+-- =============================================================================
+-- PROYECTO: EntradaFacil (Tarea 4 - Autenticación, autorización y roles)
+-- Script SQL unificado: Creación de tablas (DDL) + Datos de prueba con bcrypt
+-- =============================================================================
 
 DROP TABLE IF EXISTS tipos_entrada     CASCADE;
 DROP TABLE IF EXISTS eventos           CASCADE;
@@ -7,19 +10,21 @@ DROP TABLE IF EXISTS categorias_evento CASCADE;
 DROP TABLE IF EXISTS organizadores     CASCADE;
 DROP TABLE IF EXISTS usuarios          CASCADE;
 
--- 1. Tabla de Usuarios
+-- 1. Tabla de Usuarios (Incluye columna rol y password_hash cifrado con bcrypt)
 CREATE TABLE usuarios (
     id             INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     nombre         VARCHAR(100) NOT NULL,
     email          VARCHAR(150) NOT NULL UNIQUE,
     password_hash  VARCHAR(255) NOT NULL,
     telefono       VARCHAR(20),
+    rol            VARCHAR(30)  NOT NULL DEFAULT 'organizador'
+                   CHECK (rol IN ('admin', 'organizador', 'taquilla')),
     fecha_registro TIMESTAMP    NOT NULL DEFAULT NOW(),
     estado         VARCHAR(20)  NOT NULL DEFAULT 'activo'
                    CHECK (estado IN ('activo', 'inactivo'))
 );
 
--- 2. Tabla de Organizadores
+-- 2. Tabla de Organizadores (Vinculada al usuario propietario del perfil)
 CREATE TABLE organizadores (
     id             INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     usuario_id     INT          NOT NULL UNIQUE
@@ -44,7 +49,7 @@ CREATE TABLE sedes (
     capacidad INT          NOT NULL CHECK (capacidad > 0)
 );
 
--- 5. Tabla de Eventos
+-- 5. Tabla de Eventos (Propiedad del recurso: organizador_id)
 CREATE TABLE eventos (
     id             INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     organizador_id INT          NOT NULL
@@ -75,13 +80,16 @@ CREATE TABLE tipos_entrada (
     UNIQUE (evento_id, nombre)
 );
 
+-- =============================================================================
+-- DATOS INICIALES DE PRUEBA
+-- (La contraseña de estos usuarios iniciales es: 123456 cifrada con bcrypt)
+-- Para crear el primer usuario Administrador ejecuta: npm run seed:admin
+-- =============================================================================
 
--- DATOS DE PRUEBA 
-
-
-INSERT INTO usuarios (nombre, email, password_hash, telefono) VALUES
-    ('Laura Gómez',    'laura@example.com',  'hash_de_prueba_1', '3001112233'),
-    ('Carlos Ramírez', 'carlos@example.com', 'hash_de_prueba_2', '3004445566');
+INSERT INTO usuarios (nombre, email, password_hash, telefono, rol, estado) VALUES
+    ('Laura Gómez',    'laura@example.com',   '$2b$10$5N58bLZ/ql.7PtZBazlt8O7TAz8qe87NCLTURIwiHGI9B1gCu3.6.', '3001112233', 'organizador', 'activo'),
+    ('Carlos Ramírez', 'carlos@example.com',  '$2b$10$5N58bLZ/ql.7PtZBazlt8O7TAz8qe87NCLTURIwiHGI9B1gCu3.6.', '3004445566', 'organizador', 'activo'),
+    ('Valeria Torres', 'taquilla@example.com','$2b$10$5N58bLZ/ql.7PtZBazlt8O7TAz8qe87NCLTURIwiHGI9B1gCu3.6.', '3007778899', 'taquilla',    'activo');
 
 INSERT INTO organizadores (usuario_id, nombre_empresa, descripcion, verificado) VALUES
     (1, 'Pulso Producciones', 'Productora de conciertos y festivales',   TRUE),
@@ -113,4 +121,3 @@ INSERT INTO tipos_entrada (evento_id, nombre, precio, cantidad_disponible, canti
     (1, 'VIP',     180000,  2000,  40),
     (2, 'General', 35000,  25000,   0),
     (3, 'General', 45000,    900,   0);
-
