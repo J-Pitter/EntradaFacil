@@ -1,6 +1,8 @@
 // Middlewares de autenticación (401) y autorización por rol (403) - Tarea 4
 const jwt = require('jsonwebtoken');
 
+const ACCESS_SECRET = process.env.JWT_ACCESS_SECRET || 'entradafacil_secreto_access_uniajc_2026';
+
 // 1. Verificar que el usuario haya iniciado sesión con un Access Token válido
 const verificarAutenticacion = (req, res, next) => {
   try {
@@ -17,7 +19,7 @@ const verificarAutenticacion = (req, res, next) => {
     const token = authHeader.split(' ')[1];
 
     // Verificamos el token únicamente con el secreto del ACCESS TOKEN
-    const decoded = jwt.verify(token, process.env.JWT_ACCESS_SECRET);
+    const decoded = jwt.verify(token, ACCESS_SECRET);
 
     // Regla estricta: el refresh token NO puede usarse como sustituto del access token
     if (decoded.tipo !== 'access') {

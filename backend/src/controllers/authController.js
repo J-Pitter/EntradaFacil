@@ -3,6 +3,9 @@ const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const usuarioModel = require('../models/usuarioModel');
 
+const ACCESS_SECRET = process.env.JWT_ACCESS_SECRET || 'entradafacil_secreto_access_uniajc_2026';
+const REFRESH_SECRET = process.env.JWT_REFRESH_SECRET || 'entradafacil_secreto_refresh_uniajc_2026';
+
 // Función auxiliar para firmar el Access Token (vigencia corta, ej: 15m)
 const generarAccessToken = (usuario) => {
   return jwt.sign(
@@ -14,7 +17,7 @@ const generarAccessToken = (usuario) => {
       organizador_id: usuario.organizador_id || null,
       tipo: 'access',
     },
-    process.env.JWT_ACCESS_SECRET,
+    ACCESS_SECRET,
     { expiresIn: process.env.JWT_ACCESS_EXPIRES_IN || '15m' }
   );
 };
@@ -26,7 +29,7 @@ const generarRefreshToken = (usuario) => {
       id: usuario.id,
       tipo: 'refresh',
     },
-    process.env.JWT_REFRESH_SECRET,
+    REFRESH_SECRET,
     { expiresIn: process.env.JWT_REFRESH_EXPIRES_IN || '7d' }
   );
 };
@@ -211,7 +214,7 @@ const renovarToken = async (req, res) => {
     }
 
     // Verificamos exclusivamente con el secreto del REFRESH TOKEN
-    const decoded = jwt.verify(refreshToken, process.env.JWT_REFRESH_SECRET);
+    const decoded = jwt.verify(refreshToken, REFRESH_SECRET);
 
     if (decoded.tipo !== 'refresh') {
       return res.status(401).json({
