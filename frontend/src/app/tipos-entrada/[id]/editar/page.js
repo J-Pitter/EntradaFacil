@@ -88,6 +88,7 @@ export default function EditarTipoEntradaPage() {
         nombre: nombre.trim(),
         precio: Number(precio),
         cantidad_disponible: Number(cantidad),
+        cantidad_vendida: Number(vendidas),
       });
       setExito('Tipo de entrada actualizado correctamente');
     } catch (err) {

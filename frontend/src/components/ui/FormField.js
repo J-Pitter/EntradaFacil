@@ -1,8 +1,10 @@
 export default function FormField({
   etiqueta,
   nombre,
-  tipo = 'text',
-  valor = '',
+  tipo,
+  type,
+  valor,
+  value,
   onChange,
   ayuda,
   error,
@@ -10,6 +12,9 @@ export default function FormField({
   disabled = false,
   ...props
 }) {
+  const tipoFinal = tipo || type || 'text';
+  const valorFinal = valor !== undefined ? valor : value !== undefined ? value : '';
+
   const clases = `h-12 w-full rounded-boton border bg-white px-4 text-sm outline-none transition disabled:bg-borde disabled:text-texto-suave ${
     error
       ? 'border-peligro'
@@ -22,11 +27,11 @@ export default function FormField({
         {etiqueta}
       </label>
 
-      {tipo === 'select' ? (
+      {tipoFinal === 'select' ? (
         <select
           id={nombre}
           name={nombre}
-          value={valor}
+          value={valorFinal}
           onChange={onChange}
           disabled={disabled}
           className={clases}
@@ -43,8 +48,8 @@ export default function FormField({
         <input
           id={nombre}
           name={nombre}
-          type={tipo}
-          value={valor}
+          type={tipoFinal}
+          value={valorFinal}
           onChange={onChange}
           disabled={disabled}
           className={clases}
